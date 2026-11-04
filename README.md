@@ -4,19 +4,15 @@
 
 ## Getting Started
 
-We recommend installing the [Anaconda python distribution](https://www.anaconda.com/download/) as it includes all of the packages listed below. It also makes updating packages relatively painless with the `conda update` command.
+To run `mtag`, you will need Python 3 (developed for 3.11) with the following packages:
 
-To run `mtag`, you will need to have Python 2.7 installed with the following packages:
-
-* `numpy (>=1.13.1)`  
+* `numpy`
 * `scipy`
-* `pandas (>=0.18.1)`
-* `argparse`
-* `bitarray` (for `ldsc`)
+* `pandas (>=0.25)`
 * `joblib`
+* `bitarray` (only needed to run `ldsc_mod/ldsc.py` directly)
 
-(Note: if you already have the Python 3 version of the Anaconda distribution installed, then you will need to create and activate a Python 2.7 environment to run `mtag`. See [here](https://conda.io/docs/user-guide/tasks/manage-environments.html#creating-an-environment-with-commands) for details.)
-
+Some of the code paths (e.g. `--fdr`) have not been exercised since the port from Python 2.7. The port was smoke-tested with Python 3.10, numpy 2.2, pandas 2.3 and scipy 1.15.
 
 `mtag` may be downloaded by cloning this github repository:
 

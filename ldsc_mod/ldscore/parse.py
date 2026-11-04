@@ -5,20 +5,16 @@ This module contains functions for parsing various ldsc-defined file formats.
 
 '''
 
-from __future__ import division
 import numpy as np
 import pandas as pd
 import os
-
 
 def series_eq(x, y):
     '''Compare series, return False if lengths not equal.'''
     return len(x) == len(y) and (x == y).all()
 
-
 def read_csv(fh, **kwargs):
-    return pd.read_csv(fh, delim_whitespace=True, na_values='.', **kwargs)
-
+    return pd.read_csv(fh, sep=r'\s+', na_values='.', **kwargs)
 
 def sub_chr(s, chr):
     '''Substitute chr for @, else append chr to the end of str.'''
@@ -26,7 +22,6 @@ def sub_chr(s, chr):
         s += '@'
 
     return s.replace('@', str(chr))
-
 
 def which_compression(fh):
     '''Given a file prefix, figure out what sort of compression to use.'''
@@ -135,7 +130,7 @@ def ldscore(fh, num=None):
     if num is not None:  # num files, e.g., one per chromosome
         first_fh = sub_chr(fh, 1) + suffix
         s, compression = which_compression(first_fh)
-        chr_ld = [l2_parser(sub_chr(fh, i) + suffix + s, compression) for i in xrange(1, num + 1)]
+        chr_ld = [l2_parser(sub_chr(fh, i) + suffix + s, compression) for i in range(1, num + 1)]
         x = pd.concat(chr_ld)  # automatically sorted by chromosome
     else:  # just one file
         s, compression = which_compression(fh + suffix)
@@ -154,7 +149,7 @@ def M(fh, num=None, N=2, common=False):
         suffix += '_5_50'
 
     if num is not None:
-        x = np.sum([parsefunc(sub_chr(fh, i) + suffix) for i in xrange(1, num + 1)], axis=0)
+        x = np.sum([parsefunc(sub_chr(fh, i) + suffix) for i in range(1, num + 1)], axis=0)
     else:
         x = parsefunc(fh + suffix)
 
@@ -190,7 +185,7 @@ def annot(fh_list, num=None, frqfile=None):
 
         y = []
         M_tot = 0
-        for chr in xrange(1, num + 1):
+        for chr in range(1, num + 1):
             if frqfile is not None:
                 df_annot_chr_list = [annot_parser(sub_chr(fh, chr) + annot_suffix[i], annot_compression[i],
                                                   sub_chr(frqfile, chr) + frq_suffix, frq_compression)
@@ -251,7 +246,7 @@ def __ID_List_Factory__(colnames, keepcol, fname_end, header=None, usecols=None)
 
             comp = get_compression(fname)
             self.df = pd.read_csv(fname, header=self.__header__, usecols=self.__usecols__,
-                                  delim_whitespace=True, compression=comp)
+                                  sep=r'\s+', compression=comp)
 
             if self.__colnames__:
                 self.df.columns = self.__colnames__

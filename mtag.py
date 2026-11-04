@@ -1,9 +1,7 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 '''
 '''
 
-from __future__ import division
-from __future__ import absolute_import
 import numpy as np
 import pandas as pd
 import scipy.optimize
@@ -21,6 +19,7 @@ from ldsc_mod.ldscore import allele_info
 
 import mtag_munge as munge_sumstats
 import warnings
+from functools import reduce
 warnings.filterwarnings("ignore")
 
 __version__ = '1.0.8'
@@ -44,9 +43,9 @@ header += "\n\n"
 
 pd.set_option('display.max_rows', 500)
 pd.set_option('display.width', 800)
-pd.set_option('precision', 12)
-pd.set_option('max_colwidth', 800)
-pd.set_option('colheader_justify', 'left')
+pd.set_option('display.precision', 12)
+pd.set_option('display.max_colwidth', 800)
+pd.set_option('display.colheader_justify', 'left')
 
 np.set_printoptions(linewidth=800)
 np.set_printoptions(precision=3)
@@ -86,7 +85,7 @@ def _read_GWAS_sumstats(GWAS_file_name, chunksize):
     '''
     # TODO read more file types
     (openfunc, compression) = munge_sumstats.get_compression(GWAS_file_name)
-    dat_gen = pd.read_csv(GWAS_file_name, index_col=False, header=0,delim_whitespace=True, compression=compression, na_values=['.','NA'],
+    dat_gen = pd.read_csv(GWAS_file_name, index_col=False, header=0,sep=r'\s+', compression=compression, na_values=['.','NA'],
         iterator=True, chunksize=chunksize)
     dat_gen = list(dat_gen)
     dat_gen_unfiltered = pd.concat(dat_gen, axis=0).reset_index(drop=True)
@@ -335,7 +334,7 @@ def load_and_merge_data(args):
                 GWAS_all = GWAS_all.merge(GWAS_d[p], how='outer', on='SNP', indicator=True)
                 GWAS_all.loc[np.logical_or(GWAS_all._merge=='both',GWAS_all._merge=='right_only'),'Trait{}'.format(p)] = 1
                 GWAS_all.loc[GWAS_all._merge=='left_only','Trait{}'.format(p)] = 0
-                GWAS_all.loc[GWAS_all._merge=='right_only', 'Trait{}'.format(p-1)] = 0
+                GWAS_all.loc[GWAS_all._merge=='right_only', ['Trait{}'.format(q) for q in range(p)]] = 0
                 GWAS_all.drop(['_merge'], axis=1, inplace=True)
 
             # intersection only
@@ -423,7 +422,7 @@ def ldsc_matrix_formatter(result_rg, output_var):
             if result_rg[i, j] is None:
                 output_mat[i, j] = None
             else:
-                exec('output_mat[i, j] = result_rg[i, j]{}'.format(output_var))
+                output_mat[i, j] = reduce(getattr, output_var.strip('.').split('.'), result_rg[i, j])
     return(output_mat)
 
 def estimate_sigma(data_df, args):
@@ -451,7 +450,7 @@ def estimate_sigma(data_df, args):
             ld_ss_name['BETA' + str(p)] = 'BETA'
             ld_ss_name['SE' + str(p)] = 'SE'
 
-        gwas_ss_df[p] = data_df[ld_ss_name.keys()].copy()
+        gwas_ss_df[p] = data_df[list(ld_ss_name.keys())].copy()
         gwas_ss_df[p] = gwas_ss_df[p].rename(columns=ld_ss_name)
 
     # run ldsc
@@ -527,7 +526,7 @@ def extract_gwas_sumstats(DATA, args, t0):
     Fs: matrix of allele frequencies
     '''
     n_cols = ['N' +str(p) for p in t0]
-    Ns = DATA.filter(items=n_cols).as_matrix()
+    Ns = DATA.filter(items=n_cols).to_numpy()
 
     # Apply sample-size specific filters
 
@@ -579,13 +578,13 @@ def extract_gwas_sumstats(DATA, args, t0):
     DATA = DATA[N_passFilter].reset_index()
     N_raw = np.copy(Ns)
     f_cols = ['FRQ'+ str(p) for p in t0]
-    Fs = DATA.filter(items=f_cols).as_matrix()
+    Fs = DATA.filter(items=f_cols).to_numpy()
 
     if args.use_beta_se:
         beta_cols = ['BETA'+str(p) for p in t0]
         se_cols = ['SE'+str(p) for p in t0]
-        BETAs = DATA.filter(items=beta_cols).as_matrix()
-        SEs = DATA.filter(items=se_cols).as_matrix()
+        BETAs = DATA.filter(items=beta_cols).to_numpy()
+        SEs = DATA.filter(items=se_cols).to_numpy()
 
         # standardizing factor
         std_factor = np.sqrt(2*Fs*(1-Fs))
@@ -594,7 +593,7 @@ def extract_gwas_sumstats(DATA, args, t0):
         Ns = 1 / np.square(SEs)
     else:
         z_cols = ['Z'+str(p) for p in t0]
-        Zs = DATA.filter(items=z_cols).as_matrix()
+        Zs = DATA.filter(items=z_cols).to_numpy()
 
     assert Zs.shape[1] == Ns.shape[1] == Fs.shape[1]
 
@@ -1015,17 +1014,12 @@ def simplex_walk(num_dims, samples_per_dim):
     """
     A generator that returns lattice points on an n-simplex.
     """
-    try:
-        from itertools import izip
-    except:
-        izip = zip
-
     max_ = samples_per_dim + num_dims - 1
     for c in itertools.combinations(range(max_), num_dims):
         #logging.info(c)
         c = list(c)
         yield np.array([(y - x - 1.) / (samples_per_dim - 1.)
-               for x, y in izip([-1] + c, c + [max_])])
+               for x, y in zip([-1] + c, c + [max_])])
 
 def scale_omega(gen_corr_mat, priors, S=None):
     assert gen_corr_mat.shape[0] == gen_corr_mat.shape[1]
@@ -1399,7 +1393,7 @@ def mtag(args):
 
         for s in range(len(sub_dict)):
             t = np.sum(list(sub_dict.keys())[s])
-            tl = np.arange(args.P)[np.in1d(list(sub_dict.keys())[s],1)] #indexes of true trait
+            tl = np.arange(args.P)[np.isin(list(sub_dict.keys())[s],1)] #indexes of true trait
 
             # extract columns that are of p trait
             GWAS_sub = dict()
@@ -1559,7 +1553,7 @@ if __name__ == '__main__':
 
         # extract Ns and Zs
         for t in range(T):
-            df_d[t] = pd.read_csv('{}_trait_{}.txt'.format(args.out, t+1), index_col=None, delim_whitespace=True)
+            df_d[t] = pd.read_csv('{}_trait_{}.txt'.format(args.out, t+1), index_col=None, sep=r'\s+')
             if t == 0:
                 N_mat = np.empty((len(df_d[t]), T))
                 Z_mat = np.empty((len(df_d[t]), T))

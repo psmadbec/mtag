@@ -1,6 +1,5 @@
-#!/usr/bin/env python
-from __future__ import division
-from __future__ import absolute_import
+#!/usr/bin/env python3
+
 from ldsc_mod.ldscore import allele_info as allele_info
 import pandas as pd
 import numpy as np
@@ -391,7 +390,7 @@ def parse_dat(dat_gen, convert_colname, merge_alleles, args):
         #dat = dat.dropna(axis=0, how="any", subset=filter(
         #    lambda x: x != 'INFO', dat.columns)).reset_index(drop=True)
         drops['NA'] += old - len(dat)
-        dat.columns = map(lambda x: convert_colname[x], dat.columns)
+        dat.columns = [convert_colname[x] for x in dat.columns]
         ii = np.array([True for i in range(len(dat))])
         if args.merge_alleles:
             old = ii.sum()
@@ -740,8 +739,8 @@ def munge_sumstats(args, write_out=True, new_log=True):
         cname_map = get_cname_map(
             flag_cnames, mod_default_cnames, ignore_cnames)
         if args.daner:
-            frq_u = filter(lambda x: x.startswith('FRQ_U_'), file_cnames)[0]
-            frq_a = filter(lambda x: x.startswith('FRQ_A_'), file_cnames)[0]
+            frq_u = [x for x in file_cnames if x.startswith('FRQ_U_')][0]
+            frq_a = [x for x in file_cnames if x.startswith('FRQ_A_')][0]
             N_cas = float(frq_a[6:])
             N_con = float(frq_u[6:])
             logging.info(
@@ -756,7 +755,7 @@ def munge_sumstats(args, write_out=True, new_log=True):
             cname_map[frq_u] = 'FRQ'
 
         if args.daner_n:
-            frq_u = filter(lambda x: x.startswith('FRQ_U_'), file_cnames)[0]
+            frq_u = [x for x in file_cnames if x.startswith('FRQ_U_')][0]
             cname_map[frq_u] = 'FRQ'
             try:
                 dan_cas = clean_header(file_cnames[file_cnames.index('Nca')])
@@ -834,7 +833,7 @@ def munge_sumstats(args, write_out=True, new_log=True):
                 'Reading list of SNPs for allele merge from {F}'.format(F=args.merge_alleles))
             (openfunc, compression) = get_compression(args.merge_alleles)
             merge_alleles = pd.read_csv(args.merge_alleles, compression=compression, header=0,
-                                        delim_whitespace=True, na_values='.')
+                                        sep=r'\s+', na_values='.')
             if any(x not in merge_alleles.columns for x in ["SNP", "A1", "A2"]):
                 raise ValueError(
                     '--merge-alleles must have columns SNP, A1, A2.')
@@ -856,8 +855,8 @@ def munge_sumstats(args, write_out=True, new_log=True):
 
         else:
             (openfunc, compression) = get_compression(args.sumstats)
-            dat_gen = pd.read_csv(args.sumstats, delim_whitespace=True, header=0,
-                compression=compression, usecols=cname_translation.keys(),
+            dat_gen = pd.read_csv(args.sumstats, sep=r'\s+', header=0,
+                compression=compression, usecols=list(cname_translation.keys()),
                 na_values=['.', 'NA','NaN'], iterator=True, chunksize=args.chunksize,
                 dtype={c:np.float64 for c in signed_sumstat_cols})
             dat_gen = list(dat_gen)
@@ -928,7 +927,7 @@ def munge_sumstats(args, write_out=True, new_log=True):
     except Exception:
         logging.info('\nERROR converting summary statistics:\n')
         ex_type, ex, tb = sys.exc_info()
-        logging.info(traceback.format_exc(ex))
+        logging.info(traceback.format_exc())
         raise
     finally:
         logging.info('\nConversion finished at {T}'.format(T=time.ctime()))

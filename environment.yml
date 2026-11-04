@@ -1,11 +1,10 @@
 name: mtag
 channels:
-- bioconda
+- conda-forge
 dependencies:
-- argparse
+- python=3.11
 - joblib
-- python=2.7
-- bitarray=0.8
-- numpy>=1.13.1
-- pandas>=0.18.1
-- scipy>=0.18
+- bitarray
+- numpy
+- pandas>=0.25
+- scipy
