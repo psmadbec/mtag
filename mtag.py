@@ -1379,10 +1379,6 @@ def mtag(args):
 
     #6. Meta format analysis
     if args.meta_format:
-        create_ind = lambda P: np.asarray(list(itertools.product([0,1], repeat=P)))
-        snp_type = create_ind(args.P)
-        snp_dict = {tuple(snp_type[s]): snp_type[s] for s in range(len(snp_type))}
-
         # Generate subgroups of SNPs
         sub_list = [x for x in DATA_U.groupby([x for x in DATA_U.columns if "Trait" in x])]
         sub_dict = {sub_list[x][0]: sub_list[x][1] for x in range(len(sub_list))}
@@ -1398,7 +1394,7 @@ def mtag(args):
             # extract columns that are of p trait
             GWAS_sub = dict()
             for i in tl:
-                GWAS_sub[i] = sub_dict[sub_list[s][0]].filter(regex='^SNP|.+{}$'.format(i))
+                GWAS_sub[i] = sub_dict[sub_list[s][0]].filter(regex='^(SNP|(A1|A2|Z|N|FRQ|P|BETA|SE|CHR|BP|Trait){i})$'.format(i=i))
 
             # inner merge sumstats for each trait
             snp_df = reduce(lambda L,R: pd.merge(L,R,how='inner',on='SNP'), list(GWAS_sub.values()))
@@ -1441,12 +1437,13 @@ def mtag(args):
         comb_flat = [list(comb_df[y].values())[0] for y in comb_df.keys()]
         assert DATA_U.shape[0] == np.sum(np.asarray([x.shape[0] for x in comb_flat]))
 
-    mtag_betas, mtag_se, mtag_factor = mtag_analysis(Zs, Ns, args.omega_hat, args.sigma_hat)
+    # mtag_betas, mtag_se, mtag_factor = mtag_analysis(Zs, Ns, args.omega_hat, args.sigma_hat)
 
     #7. Save sumstats to files
     if args.meta_format:
         save_mtag_results_U(args, comb_df)
-        write_summary(args, Zs, comb_df, Fs, mtag_betas, mtag_se, mtag_factor)
+        # This can be broken for groups with small # of
+        # write_summary(args, Zs, comb_df, Fs, mtag_betas, mtag_se, mtag_factor)
 
     else:
         save_mtag_results(args, res_temp, Zs, N_raw, Fs, mtag_betas, mtag_se, mtag_factor)
